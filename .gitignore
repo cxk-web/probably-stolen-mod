@@ -1,0 +1,20 @@
+# Build outputs & binaries (distributed via GitHub Releases)
+build/
+dist/
+*.exe
+*.dll
+*.o
+*.obj
+*.bin
+*.pdb
+*.exp
+*.lib
+
+# Local snapshots & runtime logs/configs
+backups/
+*.log
+*.ini
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
