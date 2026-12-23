@@ -102,19 +102,19 @@ inline void ShowToastStr(const std::wstring& msg, DWORD ms = 2500) {
     g_toastUntil = GetTickCount64() + ms;
 }
 
-// ---- Standard Dark-Glass Palette (MortuusMod v3.5) ----
-inline Color Accent(int a = 255)  { return Color(a, 0x8B, 0x6C, 0xFF); }
-inline Color Panel(int a = 248)   { return Color(a, 0x12, 0x14, 0x1D); }
-inline Color SideBg(int a = 255)  { return Color(a, 0x0C, 0x0D, 0x14); }
-inline Color SubBarBg(int a = 255){ return Color(a, 0x10, 0x12, 0x1B); }
-inline Color CardBg(int a = 255)  { return Color(a, 0x18, 0x1B, 0x26); }
-inline Color TextC(int a = 255)   { return Color(a, 255, 255, 255); }
-inline Color DimC(int a = 255)    { return Color(a, 0xE2, 0xE4, 0xF4); }
-inline Color ValueC(int a = 255)  { return Color(a, 0x76, 0xEB, 0xFF); }
-inline Color SecC(int a = 255)    { return Color(a, 0xC6, 0xB2, 0xFF); }
-inline Color WarnC(int a = 255)   { return Color(a, 0xFF, 0xB8, 0x5C); }
-inline Color GoodC(int a = 255)   { return Color(a, 0x68, 0xF0, 0xA8); }
-inline Color BadC(int a = 255)    { return Color(a, 0xFF, 0x6E, 0x7A); }
+// ---- Soft Charcoal & Low-Saturation Ice-Slate Palette (Linear / Raycast Eye-Comfort) ----
+inline Color Accent(int a = 255)  { return Color(a, 0x5B, 0x8D, 0xEF); }
+inline Color Panel(int a = 250)   { return Color(a, 0x11, 0x13, 0x18); }
+inline Color SideBg(int a = 255)  { return Color(a, 0x0F, 0x11, 0x16); }
+inline Color SubBarBg(int a = 255){ return Color(a, 0x14, 0x17, 0x1D); }
+inline Color CardBg(int a = 255)  { return Color(a, 0x17, 0x1A, 0x21); }
+inline Color TextC(int a = 255)   { return Color(a, 0xE6, 0xEA, 0xF2); }
+inline Color DimC(int a = 255)    { return Color(a, 0x9A, 0xA3, 0xB5); }
+inline Color ValueC(int a = 255)  { return Color(a, 0x8A, 0xB8, 0xF8); }
+inline Color SecC(int a = 255)    { return Color(a, 0xA8, 0xB3, 0xC7); }
+inline Color WarnC(int a = 255)   { return Color(a, 0xE5, 0xB5, 0x67); }
+inline Color GoodC(int a = 255)   { return Color(a, 0x4C, 0xC3, 0x8A); }
+inline Color BadC(int a = 255)    { return Color(a, 0xE0, 0x6C, 0x75); }
 
 inline void DestroySurface() {
     if (g_mdc && g_dib) { SelectObject(g_mdc, GetStockObject(NULL_BRUSH)); DeleteObject(g_dib); }
@@ -294,21 +294,21 @@ inline std::wstring VkDisplayName(int vk) {
 
 inline void SectionTitle(Graphics& g, float x, float y, float w, const wchar_t* title) {
     Text(g, title, RectF(x + 2.f, y, w - 4.f, 22.f), SecC(), g_fontSB);
-    FillRound(g, RectF(x, y + 22.f, w, 1.f), 0.5f, Color(55, 198, 178, 255));
+    FillRound(g, RectF(x, y + 22.f, w, 1.f), 0.5f, Color(150, 38, 44, 56));
 }
 
 inline void Card(Graphics& g, float x, float y, float w, float h, const wchar_t* title = nullptr) {
-    FillRound(g, RectF(x, y, w, h), 10.f, CardBg(245));
-    StrokeRound(g, RectF(x + 0.5f, y + 0.5f, w - 1.f, h - 1.f), 10.f, Color(65, 160, 148, 255), 1.f);
+    FillRound(g, RectF(x, y, w, h), 10.f, CardBg(248));
+    StrokeRound(g, RectF(x + 0.5f, y + 0.5f, w - 1.f, h - 1.f), 10.f, Color(160, 37, 42, 53), 1.f);
     if (title && *title) {
         Text(g, title, RectF(x + 12.f, y + 5.f, w - 24.f, 22.f), SecC(), g_fontSB);
-        FillRound(g, RectF(x + 10.f, y + 28.f, w - 20.f, 1.f), 0.5f, Color(55, 198, 178, 255));
+        FillRound(g, RectF(x + 10.f, y + 28.f, w - 20.f, 1.f), 0.5f, Color(150, 38, 44, 56));
     }
 }
 
 inline void HelpBadge(Graphics& g, float x, float y, const wchar_t* tip) {
     bool hov = MouseIn(x, y, 20.f, 20.f);
-    FillRound(g, RectF(x, y, 20.f, 20.f), 10.f, hov ? Accent(230) : Color(120, 74, 78, 110));
+    FillRound(g, RectF(x, y, 20.f, 20.f), 10.f, hov ? Accent(230) : Color(160, 44, 50, 64));
     Text(g, L"?", RectF(x, y, 20.f, 20.f), TextC(), g_fontXS, true);
     if (hov && tip && *tip) {
         g_tooltipText = tip;
@@ -321,17 +321,17 @@ inline bool Toggle(Graphics& g, float x, float y, float w, const wchar_t* label,
                    float h = 34.f, const wchar_t* tip = nullptr) {
     g_rowCounter++;
     bool hov = MouseIn(x, y, w, h);
-    FillRound(g, RectF(x, y, w, h), 8.f, hov ? Color(255, 42, 46, 66) : Color(255, 29, 32, 46));
+    FillRound(g, RectF(x, y, w, h), 8.f, hov ? Color(255, 38, 43, 54) : Color(255, 30, 34, 43));
     StrokeRound(g, RectF(x + 0.5f, y + 0.5f, w - 1.f, h - 1.f), 8.f,
-                hov ? Color(140, 180, 158, 255) : Color(65, 255, 255, 255), 1.f);
+                hov ? Accent(150) : Color(140, 45, 51, 64), 1.f);
     float rightPad = tip ? 88.f : 64.f;
     Text(g, label, RectF(x + 11.f, y, w - rightPad, h), TextC(), g_fontS);
     if (tip && *tip) HelpBadge(g, x + w - 82.f, y + (h - 20.f) * 0.5f, tip);
     float sx = x + w - 56.f, sy = y + (h - 20.f) * 0.5f;
-    FillRound(g, RectF(sx, sy, 44.f, 20.f), 10.f, *v ? Accent(255) : Color(255, 70, 74, 96));
-    if (!*v) StrokeRound(g, RectF(sx, sy, 44.f, 20.f), 10.f, Color(120, 190, 194, 220), 1.f);
+    FillRound(g, RectF(sx, sy, 44.f, 20.f), 10.f, *v ? Accent(255) : Color(255, 51, 58, 72));
+    if (!*v) StrokeRound(g, RectF(sx, sy, 44.f, 20.f), 10.f, Color(140, 72, 80, 98), 1.f);
     float knob = *v ? sx + 26.f : sx + 3.f;
-    SolidBrush kb(Color(255, 255, 255, 255));
+    SolidBrush kb(Color(255, 238, 242, 248));
     g.FillEllipse(&kb, (REAL)knob, (REAL)(sy + 2.5f), (REAL)15.f, (REAL)15.f);
     if (Clicked(x, y, tip ? (w - 84.f) : w, h)) {
         *v = !*v;
@@ -344,15 +344,15 @@ inline bool Button(Graphics& g, float x, float y, float w, const wchar_t* label,
                    bool accent = false, bool danger = false, bool disabled = false) {
     g_rowCounter++;
     bool hov = !disabled && MouseIn(x, y, w, h);
-    Color bg = disabled ? Color(255, 36, 38, 44)
-             : danger   ? (hov ? Color(255, 210, 68, 84) : Color(255, 162, 50, 66))
-             : accent   ? (hov ? Color(255, 158, 128, 255) : Accent(235))
-                        : (hov ? Color(255, 56, 60, 88) : Color(255, 38, 42, 60));
-    Color fg = disabled ? Color(255, 132, 136, 148) : TextC();
-    Color br = disabled ? Color(55, 110, 115, 130)
-             : danger   ? Color(160, 255, 120, 130)
-             : accent   ? Color(200, 200, 185, 255)
-                        : (hov ? Color(145, 180, 160, 255) : Color(80, 255, 255, 255));
+    Color bg = disabled ? Color(255, 26, 29, 36)
+             : danger   ? (hov ? Color(255, 86, 36, 44) : Color(255, 62, 28, 34))
+             : accent   ? (hov ? Color(255, 110, 156, 245) : Accent(235))
+                        : (hov ? Color(255, 46, 54, 68) : Color(255, 33, 38, 49));
+    Color fg = disabled ? Color(255, 110, 118, 134) : TextC();
+    Color br = disabled ? Color(90, 42, 48, 60)
+             : danger   ? Color(185, 224, 108, 117)
+             : accent   ? Accent(210)
+                        : (hov ? Accent(180) : Color(145, 52, 59, 74));
     FillRound(g, RectF(x, y, w, h), 7.f, bg);
     StrokeRound(g, RectF(x + 0.5f, y + 0.5f, w - 1.f, h - 1.f), 7.f, br, 1.f);
     Text(g, label, RectF(x + 6.f, y, w - 12.f, h), fg, g_fontS, true);

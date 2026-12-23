@@ -17,6 +17,7 @@
 #include <unordered_set>
 #include "../mono/mono_core.h"
 #include "config.h"
+#include "pinyin_table.h"
 
 namespace sk_mod {
 
@@ -223,6 +224,11 @@ struct CatalogItem {
     int catIdx = 0; // 0=All,1=Guns,2=Meds/Chem,3=Food/Water,4=Hydro/Fish,5=Tools/Mod,6=Misc/Story
     bool isInternal = false;
     bool localized = false;
+    std::string pyFull;
+    std::string pyInit;
+    std::string pySpaced;
+    std::string pyAltFull;
+    std::string pyAltInit;
 };
 
 struct TrackedItemSnap {
@@ -1440,6 +1446,12 @@ inline int StepCatalogLocalization(MainThreadCtx& ctx, size_t maxPerTick = 40) {
         if (r.idx < g_catalog.size()) {
             auto& ci = g_catalog[r.idx];
             if (!r.name.empty()) ci.displayName = std::move(r.name);
+            PinyinIndex pi = BuildPinyinIndex(!ci.displayName.empty() ? ci.displayName : ci.label);
+            ci.pyFull = std::move(pi.full);
+            ci.pyInit = std::move(pi.initials);
+            ci.pySpaced = std::move(pi.spaced);
+            ci.pyAltFull = std::move(pi.altFull);
+            ci.pyAltInit = std::move(pi.altInit);
             ci.baseValue = r.val;
             ci.cells = r.cells;
             ci.localized = true;

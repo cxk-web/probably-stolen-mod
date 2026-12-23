@@ -1,5 +1,5 @@
 #pragma once
-// 6-Category × 17-SubTab dark-glass menu layout for ProbablyStolenMod v1.4.2.
+// 6-Category × 17-SubTab dark-glass menu layout for ProbablyStolenMod v1.4.3.
 #include "ui_widgets.h"
 #include "game_actions.h"
 #include "feature_search.h"
@@ -573,23 +573,38 @@ inline void DrawItemSpawn(Graphics& g, float cx, float cy, float cw, float ch, c
         snap = g_catalog;
     }
 
-    // Build filtered indices
-    std::wstring q = g_searchBuf;
-    std::transform(q.begin(), q.end(), q.begin(), ::towlower);
-    std::vector<int> filt;
+    // Build ranked filtered indices (supports Chinese, English ID, Pinyin, initials & multi-token AND)
+    static std::wstring s_lastSpawnQ;
+    if (s_lastSpawnQ != g_searchBuf) {
+        s_lastSpawnQ = g_searchBuf;
+        g_spawnScroll = 0;
+    }
+    struct SpawnHit { int idx; int score; };
+    std::vector<SpawnHit> scored;
+    scored.reserve(snap.size());
+    bool hasQuery = !g_searchBuf.empty();
     for (int i = 0; i < (int)snap.size(); ++i) {
         const auto& it = snap[i];
         if (!C.spawnShowInternal && it.isInternal) continue;
         if (C.spawnCategory != 0 && it.catIdx != C.spawnCategory) continue;
-        if (!q.empty()) {
-            std::wstring lb = it.label;
-            std::wstring dn = it.displayName;
-            std::transform(lb.begin(), lb.end(), lb.begin(), ::towlower);
-            std::transform(dn.begin(), dn.end(), dn.begin(), ::towlower);
-            if (lb.find(q) == std::wstring::npos && dn.find(q) == std::wstring::npos) continue;
+        if (hasQuery) {
+            int sc = ScoreCatalogMatch(g_searchBuf, it.displayName, it.label,
+                                       it.pyFull, it.pyInit, it.pySpaced,
+                                       it.pyAltFull, it.pyAltInit);
+            if (sc <= 0) continue;
+            scored.push_back({ i, sc });
+        } else {
+            scored.push_back({ i, 1 });
         }
-        filt.push_back(i);
     }
+    if (hasQuery) {
+        std::stable_sort(scored.begin(), scored.end(), [](const SpawnHit& a, const SpawnHit& b) {
+            return a.score > b.score;
+        });
+    }
+    std::vector<int> filt;
+    filt.reserve(scored.size());
+    for (const auto& h : scored) filt.push_back(h.idx);
 
     wchar_t catHdr[96];
     if (s.catalogTotal > 0 && s.catalogLocalized < s.catalogTotal) {
@@ -601,7 +616,13 @@ inline void DrawItemSpawn(Graphics& g, float cx, float cy, float cw, float ch, c
     }
     Card(g, cx, cy, colW, 500.f, catHdr);
     float y = cy + 34.f;
-    TextInputBox(g, cx + 10.f, y, colW - 88.f, T(L"搜索中文名 / 英文 ID...", L"搜尋中文名 / 英文 ID...", L"Search name / ID..."), &g_searchBuf, 40, 30.f);
+    TextInputBox(g, cx + 10.f, y, colW - 116.f,
+                 T(L"搜索拼音 / 首字母 / 英文编号...", L"搜尋拼音 / 首字母 / 英文編號...", L"Search Pinyin / Initials / ID..."),
+                 &g_searchBuf, 40, 30.f);
+    if (Button(g, cx + colW - 102.f, y, 26.f, L"×", 30.f, false, false, g_searchBuf.empty())) {
+        g_searchBuf.clear();
+        g_spawnScroll = 0;
+    }
     if (Button(g, cx + colW - 72.f, y, 62.f, T(L"刷新", L"刷新", L"Load"), 30.f, false, false, off)) QueueAction(ACT_REFRESH_CATALOG);
     y += 36.f;
 

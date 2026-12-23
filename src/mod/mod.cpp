@@ -1,4 +1,4 @@
-// ProbablyStolenMod v1.4.2 — Dark-Glass Unity Mono Overlay & Real-Time Trainer
+// ProbablyStolenMod v1.4.3 — Dark-Glass Unity Mono Overlay & Real-Time Trainer
 // Architecture:
 //   - UnityWndClass WndProc subclass executes ALL Mono calls on Unity's main thread
 //   - Hardware-speed zero-redraw header drag via SetWindowPos(SWP_ASYNCWINDOWPOS)
@@ -15,9 +15,54 @@
 #include <cmath>
 #include <atomic>
 #include <string>
+#include <thread>
 #include "menu_pages.h"
 
 using namespace sk_mod;
+
+static std::atomic<int> g_hdrLinksL{0}, g_hdrLinksT{0}, g_hdrLinksR{0}, g_hdrLinksB{0};
+
+static void OpenExternalUrl(const wchar_t* url) {
+    if (!url || !url[0]) return;
+    std::wstring u(url);
+    std::thread([u]() {
+        HMODULE hShell = LoadLibraryW(L"shell32.dll");
+        if (!hShell) return;
+        using ShellExecWFn = HINSTANCE(WINAPI*)(HWND, LPCWSTR, LPCWSTR, LPCWSTR, LPCWSTR, INT);
+        auto fn = (ShellExecWFn)(void*)GetProcAddress(hShell, "ShellExecuteW");
+        if (fn) fn(nullptr, L"open", u.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+    }).detach();
+}
+
+static void DrawGitHubIcon(Graphics& g, float cx, float cy, float r, Color col) {
+    SolidBrush br(col);
+    g.FillEllipse(&br, cx - r * 0.62f, cy - r * 0.56f, r * 1.24f, r * 0.96f);
+    PointF earL[3] = { {cx - r * 0.54f, cy - r * 0.24f}, {cx - r * 0.48f, cy - r * 0.84f}, {cx - r * 0.14f, cy - r * 0.50f} };
+    PointF earR[3] = { {cx + r * 0.54f, cy - r * 0.24f}, {cx + r * 0.48f, cy - r * 0.84f}, {cx + r * 0.14f, cy - r * 0.50f} };
+    g.FillPolygon(&br, earL, 3);
+    g.FillPolygon(&br, earR, 3);
+    g.FillEllipse(&br, cx - r * 0.42f, cy + r * 0.22f, r * 0.84f, r * 0.68f);
+    Pen tail(col, std::max(1.6f, r * 0.19f));
+    tail.SetStartCap(LineCapRound);
+    tail.SetEndCap(LineCapRound);
+    g.DrawBezier(&tail, cx - r * 0.34f, cy + r * 0.58f, cx - r * 0.72f, cy + r * 0.68f,
+                 cx - r * 0.78f, cy + r * 0.28f, cx - r * 0.96f, cy + r * 0.30f);
+}
+
+static void DrawBugIcon(Graphics& g, float cx, float cy, float r, Color col) {
+    Pen pen(col, 1.45f);
+    SolidBrush br(col);
+    g.DrawEllipse(&pen, cx - r * 0.44f, cy - r * 0.32f, r * 0.88f, r * 0.98f);
+    g.FillEllipse(&br,  cx - r * 0.28f, cy - r * 0.68f, r * 0.56f, r * 0.44f);
+    g.DrawLine(&pen, cx - r * 0.16f, cy - r * 0.64f, cx - r * 0.44f, cy - r * 0.92f);
+    g.DrawLine(&pen, cx + r * 0.16f, cy - r * 0.64f, cx + r * 0.44f, cy - r * 0.92f);
+    g.DrawLine(&pen, cx - r * 0.44f, cy - r * 0.10f, cx - r * 0.82f, cy - r * 0.26f);
+    g.DrawLine(&pen, cx + r * 0.44f, cy - r * 0.10f, cx + r * 0.82f, cy - r * 0.26f);
+    g.DrawLine(&pen, cx - r * 0.46f, cy + r * 0.18f, cx - r * 0.86f, cy + r * 0.18f);
+    g.DrawLine(&pen, cx + r * 0.46f, cy + r * 0.18f, cx + r * 0.86f, cy + r * 0.18f);
+    g.DrawLine(&pen, cx - r * 0.40f, cy + r * 0.46f, cx - r * 0.78f, cy + r * 0.68f);
+    g.DrawLine(&pen, cx + r * 0.40f, cy + r * 0.46f, cx + r * 0.78f, cy + r * 0.68f);
+}
 
 static constexpr UINT WM_SK_TICK = WM_APP + 0x53;
 
@@ -80,6 +125,7 @@ static bool IsInsideMenuPanel(int clientX, int clientY) {
 
 // ---- UnityWndClass Subclass: Main-Thread Mono Tick + Menu-Rect Click/Wheel Block ----
 static std::atomic<bool> g_wantTextCapture{false};
+static std::atomic<bool> g_pasteRequested{false};
 static std::atomic<int>  g_queuedChar[32]{};
 static std::atomic<int>  g_charHead{0}, g_charTail{0};
 static std::atomic<bool> g_btnDownFromWndProc{false};
@@ -160,9 +206,14 @@ static LRESULT CALLBACK GameWndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                     int lt = g_langT.load(std::memory_order_relaxed);
                     int lr = g_langR.load(std::memory_order_relaxed);
                     int lb = g_langB.load(std::memory_order_relaxed);
+                    int hl = g_hdrLinksL.load(std::memory_order_relaxed);
+                    int ht = g_hdrLinksT.load(std::memory_order_relaxed);
+                    int hr = g_hdrLinksR.load(std::memory_order_relaxed);
+                    int hb = g_hdrLinksB.load(std::memory_order_relaxed);
                     bool inHeader = (cy >= pt && cy <= pt + 62);
                     bool inLang = (cx >= ll - 2 && cx <= lr + 2 && cy >= lt - 2 && cy <= lb + 2);
-                    if (inHeader && !inLang && m == WM_LBUTTONDOWN) {
+                    bool inLinks = (hr > hl && cx >= hl - 2 && cx <= hr + 2 && cy >= ht - 2 && cy <= hb + 2);
+                    if (inHeader && !inLang && !inLinks && m == WM_LBUTTONDOWN) {
                         g_dragOffXAtom.store(cx - pl, std::memory_order_relaxed);
                         g_dragOffYAtom.store(cy - pt, std::memory_order_relaxed);
                         g_draggingAtom.store(true, std::memory_order_release);
@@ -209,6 +260,10 @@ static LRESULT CALLBACK GameWndProc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
                     return 0;
                 }
                 if (g_wantTextCapture.load(std::memory_order_relaxed)) {
+                    if (wp == 'V' && (GetKeyState(VK_CONTROL) & 0x8000)) {
+                        g_pasteRequested.store(true, std::memory_order_release);
+                        return 0;
+                    }
                     if (wp == VK_BACK || wp == VK_RETURN || wp == VK_ESCAPE || wp == VK_UP || wp == VK_DOWN) {
                         PushChar(-(int)wp);
                         return 0;
@@ -258,14 +313,14 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
     // Draw locally inside compact surface with kShadowPad margin
     const float x = (float)kShadowPad, y = (float)kShadowPad;
 
-    // Outer 8px soft shadow + dark-glass panel
-    FillRound(g, RectF(x - 8, y - 8, mw + 16, mh + 16), 18.f, Color(115, 0, 0, 0));
-    FillRound(g, RectF(x, y, mw, mh), 12.f, Panel(248));
-    StrokeRound(g, RectF(x + 0.5f, y + 0.5f, mw - 1.f, mh - 1.f), 12.f, Color(165, 152, 130, 255), 1.5f);
+    // Outer 8px soft shadow + soft charcoal panel
+    FillRound(g, RectF(x - 8, y - 8, mw + 16, mh + 16), 18.f, Color(125, 0, 0, 0));
+    FillRound(g, RectF(x, y, mw, mh), 12.f, Panel(250));
+    StrokeRound(g, RectF(x + 0.5f, y + 0.5f, mw - 1.f, mh - 1.f), 12.f, Color(195, 42, 47, 58), 1.f);
 
-    // Top 62px gradient header (entire header draggable EXCEPT language capsule)
+    // Top 62px calm graphite header (entire header draggable EXCEPT language capsule & links)
     const float hh = 62.f;
-    LinearGradientBrush grad(PointF(x, y), PointF(x + mw, y), Accent(115), Color(24, 139, 108, 255));
+    LinearGradientBrush grad(PointF(x, y), PointF(x, y + hh), Color(255, 26, 29, 36), Color(255, 20, 23, 29));
     {
         GraphicsPath p;
         float d = 24.f;
@@ -275,9 +330,42 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
         p.CloseFigure();
         g.FillPath(&grad, &p);
     }
-    FillRound(g, RectF(x + 1, y + hh - 1, mw - 2, 1), 0.5f, Color(90, 255, 255, 255));
+    FillRound(g, RectF(x + 1, y + hh - 1, mw - 2, 1), 0.5f, Color(180, 38, 43, 54));
     Text(g, T(L"深空当铺 · 实时修改器", L"深空當鋪 · 即時修改器", L"PROBABLY STOLEN MOD"),
-         RectF(x + 20, y + 6, 420, 50), TextC(), g_fontB);
+         RectF(x + 20, y + 6, 260, 50), TextC(), g_fontB);
+
+    // Free open-source badge + GitHub Repo icon + Bug Report button (excluded from header drag)
+    float freeX = x + 286.f, freeY = y + 17.f, freeW = 160.f, freeH = 28.f;
+    {
+        FillRound(g, RectF(freeX, freeY, freeW, freeH), 14.f, Color(235, 20, 38, 32));
+        StrokeRound(g, RectF(freeX + 0.5f, freeY + 0.5f, freeW - 1.f, freeH - 1.f), 14.f, Color(150, 76, 195, 138), 1.f);
+        Text(g, T(L"免费开源 · 严禁倒卖", L"免費開源 · 嚴禁倒賣", L"FREE · NO RESALE"),
+             RectF(freeX + 4.f, freeY, freeW - 8.f, freeH), Color(255, 118, 214, 166), g_fontXS, true);
+    }
+    float ghX = freeX + freeW + 10.f, ghY = y + 14.f, ghW = 34.f, ghH = 34.f;
+    float bugX = ghX + ghW + 8.f, bugY = y + 14.f, bugW = 110.f, bugH = 34.f;
+    g_hdrLinksL.store(mxA + (int)(ghX - x), std::memory_order_relaxed);
+    g_hdrLinksT.store(myA + (int)(ghY - y), std::memory_order_relaxed);
+    g_hdrLinksR.store(mxA + (int)(bugX - x + bugW), std::memory_order_relaxed);
+    g_hdrLinksB.store(myA + (int)(bugY - y + bugH), std::memory_order_relaxed);
+    {
+        bool hov = MouseIn(ghX, ghY, ghW, ghH);
+        FillRound(g, RectF(ghX, ghY, ghW, ghH), 9.f, hov ? Color(255, 40, 46, 58) : Color(255, 28, 32, 41));
+        StrokeRound(g, RectF(ghX + 0.5f, ghY + 0.5f, ghW - 1.f, ghH - 1.f), 9.f,
+                    hov ? Accent(190) : Color(145, 48, 54, 68), 1.f);
+        DrawGitHubIcon(g, ghX + ghW * 0.5f, ghY + ghH * 0.5f, 9.0f, hov ? ValueC() : TextC());
+        if (Clicked(ghX, ghY, ghW, ghH)) OpenExternalUrl(L"https://github.com/cxk-web/probably-stolen-mod");
+    }
+    {
+        bool hov = MouseIn(bugX, bugY, bugW, bugH);
+        FillRound(g, RectF(bugX, bugY, bugW, bugH), 9.f, hov ? Color(255, 50, 34, 40) : Color(255, 28, 32, 41));
+        StrokeRound(g, RectF(bugX + 0.5f, bugY + 0.5f, bugW - 1.f, bugH - 1.f), 9.f,
+                    hov ? Color(195, 224, 108, 117) : Color(145, 48, 54, 68), 1.f);
+        DrawBugIcon(g, bugX + 17.f, bugY + bugH * 0.5f, 7.0f, hov ? Color(255, 232, 134, 142) : DimC());
+        Text(g, T(L"反馈 Bug", L"回報 Bug", L"Report Bug"), RectF(bugX + 26.f, bugY, bugW - 32.f, bugH),
+             hov ? Color(255, 240, 184, 190) : TextC(), g_fontXS, true);
+        if (Clicked(bugX, bugY, bugW, bugH)) OpenExternalUrl(L"https://github.com/cxk-web/probably-stolen-mod/issues");
+    }
 
     // Top segmented language capsule: [ 简 | 繁 | EN ]
     const float lw = 150.f, lh = 34.f;
@@ -287,17 +375,17 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
     g_langR.store(mxA + (int)(lx - x + lw), std::memory_order_relaxed);
     g_langB.store(myA + (int)(ly - y + lh), std::memory_order_relaxed);
     {
-        FillRound(g, RectF(lx, ly, lw, lh), 10.f, Color(255, 26, 29, 42));
-        StrokeRound(g, RectF(lx + 0.5f, ly + 0.5f, lw - 1.f, lh - 1.f), 10.f, Color(115, 165, 170, 215), 1.f);
+        FillRound(g, RectF(lx, ly, lw, lh), 9.f, Color(255, 24, 28, 36));
+        StrokeRound(g, RectF(lx + 0.5f, ly + 0.5f, lw - 1.f, lh - 1.f), 9.f, Color(145, 48, 54, 68), 1.f);
         static const wchar_t* kLangs[3] = { L"简", L"繁", L"EN" };
         float pad = 3.f, swSeg = (lw - pad * 2.f) / 3.f;
         for (int i = 0; i < 3; ++i) {
             float sx = lx + pad + i * swSeg, sy = ly + pad, sh = lh - pad * 2.f;
             bool act = (C.uiLang == i), hov = MouseIn(sx, sy, swSeg, sh);
-            if (act)      FillRound(g, RectF(sx, sy, swSeg, sh), 7.f, Color(255, 244, 245, 252));
-            else if (hov) FillRound(g, RectF(sx, sy, swSeg, sh), 7.f, Color(90, 150, 156, 200));
+            if (act)      FillRound(g, RectF(sx, sy, swSeg, sh), 7.f, Color(255, 34, 52, 82));
+            else if (hov) FillRound(g, RectF(sx, sy, swSeg, sh), 7.f, Color(255, 36, 41, 52));
             Text(g, kLangs[i], RectF(sx, sy, swSeg, sh),
-                 act ? Color(255, 22, 24, 36) : (hov ? TextC() : Color(255, 176, 182, 208)),
+                 act ? ValueC() : (hov ? TextC() : DimC()),
                  act ? g_fontSB : g_fontS, true);
             if (Clicked(sx, sy, swSeg, sh)) { C.uiLang = i; g_uiLangRef = i; }
         }
@@ -305,26 +393,26 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
 
     GameSnapshot s = GetSnap();
     wchar_t vbuf[96];
-    if (s.inGame) swprintf(vbuf, 96, T(L"v1.4.2  |  %d 信用点  |  第%d天", L"v1.4.2  |  %d 信用點  |  第%d天", L"v1.4.2  |  %d Cr  |  D%d"), s.cash, s.dateDay);
-    else          swprintf(vbuf, 96, L"v1.4.2  |  %ls", s.monoReady ? T(L"主菜单", L"主選單", L"Menu") : T(L"初始化中", L"初始化中", L"Init"));
-    Text(g, vbuf, RectF(x + mw - 228.f, y + 6.f, 208.f, 50.f), ValueC(), g_fontS, false, true);
+    if (s.inGame) swprintf(vbuf, 96, T(L"v1.4.4  |  %d 信用点  |  第%d天", L"v1.4.4  |  %d 信用點  |  第%d天", L"v1.4.4  |  %d Cr  |  D%d"), s.cash, s.dateDay);
+    else          swprintf(vbuf, 96, L"v1.4.4  |  %ls", s.monoReady ? T(L"主菜单", L"主選單", L"Menu") : T(L"初始化中", L"初始化中", L"Init"));
+    Text(g, vbuf, RectF(x + mw - 228.f, y + 6.f, 208.f, 50.f), DimC(), g_fontS, false, true);
 
     // Header dragging is now handled natively inside GameWndProc for zero-lag movement!
 
     // Left primary navigation bar (158px)
     const float sideW = 158.f;
     float sideY = y + hh, sideH = mh - hh;
-    FillRound(g, RectF(x + 1.f, sideY, sideW, sideH - 1.f), 0.f, SideBg(248));
-    FillRound(g, RectF(x + sideW, sideY, 1.f, sideH - 1.f), 0.f, Color(55, 160, 150, 255));
+    FillRound(g, RectF(x + 1.f, sideY, sideW, sideH - 1.f), 0.f, SideBg(252));
+    FillRound(g, RectF(x + sideW, sideY, 1.f, sideH - 1.f), 0.f, Color(160, 35, 40, 51));
 
     float ny = sideY + 14.f;
     for (int i = 0; i < 6; ++i) {
         bool act = (g_mainCat == i), hov = MouseIn(x + 8.f, ny, sideW - 16.f, 44.f);
-        if (act)      FillRound(g, RectF(x + 8.f, ny, sideW - 16.f, 44.f), 8.f, Accent(215));
-        else if (hov) FillRound(g, RectF(x + 8.f, ny, sideW - 16.f, 44.f), 8.f, Color(255, 36, 40, 58));
-        if (act)      FillRound(g, RectF(x + sideW - 6.f, ny + 8.f, 4.f, 28.f), 2.f, ValueC());
+        if (act)      FillRound(g, RectF(x + 8.f, ny, sideW - 16.f, 44.f), 8.f, Color(255, 29, 36, 51));
+        else if (hov) FillRound(g, RectF(x + 8.f, ny, sideW - 16.f, 44.f), 8.f, Color(255, 24, 28, 36));
+        if (act)      FillRound(g, RectF(x + sideW - 4.f, ny + 8.f, 3.f, 28.f), 1.5f, Accent(255));
         Text(g, T(kNav[i].sc, kNav[i].tc, kNav[i].en), RectF(x + 18.f, ny, sideW - 30.f, 44.f),
-             act ? TextC() : (hov ? TextC() : DimC()), g_font);
+             act ? ValueC() : (hov ? TextC() : DimC()), g_font);
         if (Clicked(x + 8.f, ny, sideW - 16.f, 44.f)) {
             g_mainCat = i;
             g_tab = kNav[i].subs[g_catSub[i]].pageId;
@@ -343,8 +431,8 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
     float contentX = x + sideW + 1.f;
     float contentW = mw - sideW - 1.f;
     const float subH = 46.f;
-    FillRound(g, RectF(contentX, sideY, contentW - 1.f, subH), 0.f, SubBarBg(246));
-    FillRound(g, RectF(contentX, sideY + subH - 1.f, contentW - 1.f, 1.f), 0.f, Color(55, 160, 150, 255));
+    FillRound(g, RectF(contentX, sideY, contentW - 1.f, subH), 0.f, SubBarBg(252));
+    FillRound(g, RectF(contentX, sideY + subH - 1.f, contentW - 1.f, 1.f), 0.f, Color(160, 35, 40, 51));
 
     const auto& cat = kNav[g_mainCat];
     float tx = contentX + 12.f;
@@ -352,10 +440,10 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
         bool act = (g_catSub[g_mainCat] == i);
         float tw = 128.f;
         bool hov = MouseIn(tx, sideY + 6.f, tw, subH - 12.f);
-        if (hov && !act) FillRound(g, RectF(tx, sideY + 6.f, tw, subH - 12.f), 7.f, Color(65, 120, 118, 175));
+        if (hov && !act) FillRound(g, RectF(tx, sideY + 6.f, tw, subH - 12.f), 7.f, Color(255, 30, 34, 43));
         Text(g, T(cat.subs[i].sc, cat.subs[i].tc, cat.subs[i].en),
-             RectF(tx, sideY + 2.f, tw, subH - 6.f), act ? TextC() : DimC(), g_fontSB, true);
-        if (act) FillRound(g, RectF(tx + 16.f, sideY + subH - 4.f, tw - 32.f, 3.f), 1.5f, TextC());
+             RectF(tx, sideY + 2.f, tw, subH - 6.f), act ? TextC() : (hov ? TextC() : DimC()), g_fontSB, true);
+        if (act) FillRound(g, RectF(tx + 16.f, sideY + subH - 3.5f, tw - 32.f, 2.5f), 1.2f, Accent(255));
         if (Clicked(tx, sideY + 4.f, tw, subH - 8.f)) {
             g_catSub[g_mainCat] = i;
             g_tab = cat.subs[i].pageId;
@@ -547,6 +635,24 @@ static void ProcessTextAndNumericInput() {
     bool wantText = (g_editTextPtr != nullptr);
     g_wantTextCapture.store(wantText, std::memory_order_relaxed);
     if (wantText) {
+        if (g_pasteRequested.exchange(false, std::memory_order_acquire) && g_editTextPtr) {
+            if (OpenClipboard(nullptr)) {
+                HANDLE hData = GetClipboardData(CF_UNICODETEXT);
+                if (hData) {
+                    const wchar_t* txt = (const wchar_t*)GlobalLock(hData);
+                    if (txt) {
+                        for (size_t i = 0; txt[i] != L'\0' && g_editTextPtr->size() < g_editTextMax; ++i) {
+                            if (txt[i] == L'\r' || txt[i] == L'\n') break;
+                            if (txt[i] >= 32) g_editTextPtr->push_back(txt[i]);
+                        }
+                        if (g_editTextPtr == &g_globalSearchBuf) { g_globalSearchSel = 0; g_globalSearchScroll = 0; }
+                        else if (g_editTextPtr == &g_searchBuf) { g_spawnScroll = 0; }
+                        GlobalUnlock(hData);
+                    }
+                }
+                CloseClipboard();
+            }
+        }
         while (g_charTail.load(std::memory_order_relaxed) != g_charHead.load(std::memory_order_acquire)) {
             int t = g_charTail.load(std::memory_order_relaxed);
             int ch = g_queuedChar[t].load(std::memory_order_relaxed);
@@ -643,7 +749,7 @@ static DWORD WINAPI WorkerThread(LPVOID) {
     }
 
     LogInit();
-    LogMsg("ProbablyStolenMod v1.4.2 starting (PID=%lu)", (unsigned long)GetCurrentProcessId());
+    LogMsg("ProbablyStolenMod v1.4.3 starting (PID=%lu)", (unsigned long)GetCurrentProcessId());
 
     HANDLE hAliveMtx = CreateMutexW(nullptr, TRUE, L"Local\\ProbablyStolenMod_Alive");
     HANDLE hUnloadEv = CreateEventW(nullptr, TRUE, FALSE, L"Local\\ProbablyStolenMod_Unload");

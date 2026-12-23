@@ -118,7 +118,7 @@ inline constexpr FeatureEntry kFeatureIndex[] = {
     {2,1,7, L"黑客密钥卡充能",               L"駭客密鑰卡充能",               L"Charge Hacked Keycard",            L"keycard hacked charge myk 黑客 密钥卡 充能"},
     {2,1,7, L"放大镜真伪 X 光透视 / 秒拆穿", L"放大鏡真偽 X 光透視 / 秒拆穿", L"Magnifier X-Ray & Confront Win",   L"magnifier xray inspect confront fdj ts 放大镜 透视 X光 破绽 拆穿 假货"},
 
-    {2,2,8, L"全图鉴刷物器 (615+物品搜索)",  L"全圖鑑刷物器 (615+物品搜尋)",  L"Item Spawner (615+ Catalog)",      L"spawn item catalog sw 刷物 图鉴 生成 物品"},
+    {2,2,8, L"全图鉴刷物器 (615+物品搜索)",  L"全圖鑑刷物器 (615+物品搜尋)",  L"Item Spawner (615+ Catalog)",      L"spawn item catalog sw pinyin py 刷物 图鉴 生成 物品 拼音 首字母"},
     {2,2,8, L"刷物落点 / 三档品质选择",      L"刷物落點 / 三檔品質選擇",      L"Spawn Target & Quality Tier",      L"spawn front back bag quality ld pz 落点 前柜台 后桌面 品质"},
     {2,2,8, L"博彩暴富三件套礼包",           L"博彩暴富三件套禮包",           L"Gambler's Pack (Coin + Luck)",     L"gambler pack coin luck bc lb 博彩 暴富 硬币 幸运药水 礼包"},
     {2,2,8, L"绝版满品未拥有磁带盲盒",       L"絕版滿品未擁有磁帶盲盒",       L"Unowned Pristine Cassette",        L"cassette tape cd mh 磁带 盲盒 绝版"},

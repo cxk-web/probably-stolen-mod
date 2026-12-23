@@ -1,4 +1,4 @@
-// Exhaustive live main-thread self-test harness for ProbablyStolenMod v1.4.2.
+// Exhaustive live main-thread self-test harness for ProbablyStolenMod v1.4.3.
 // Includes the exact production src/mod/game_actions.h and exercises EVERY non-destructive
 // action and continuous enforcer against the currently open save in Probably Stolen.exe.
 // Restores mutable player values afterward so the user's save stays clean.
@@ -59,7 +59,7 @@ static void RunFullSelfTest() {
         fflush(fp);
     };
 
-    fprintf(fp, "=== ProbablyStolenMod v1.4.2 EXHAUSTIVE LIVE SELF-TEST ===\n");
+    fprintf(fp, "=== ProbablyStolenMod v1.4.3 EXHAUSTIVE LIVE SELF-TEST ===\n");
     fprintf(fp, "PID=%lu TID=%lu\n", (unsigned long)GetCurrentProcessId(), (unsigned long)GetCurrentThreadId());
 
     auto& M = g_mt.M;
@@ -686,6 +686,55 @@ static void RunFullSelfTest() {
                  origUnlocked ? 1 : 0, afterUnlock ? 1 : 0, afterClose ? 1 : 0, (unsigned long long)(M.excCount - ne0));
         report((afterUnlock && !afterClose && M.excCount == ne0) ? "PASS" : "FAIL",
                "NetworkUpgrade.UnlockAndClose", nb);
+    }
+
+    // ---- 16. v1.4.3 Offline Pinyin Table & Catalog Search Verification ----
+    {
+        size_t mapped = 0;
+        for (wchar_t cp = kPinyinStartCp; cp <= kPinyinEndCp; ++cp) {
+            if (CharToPinyin(cp)[0] != '\0') mapped++;
+        }
+        bool sanityOk = (strcmp(CharToPinyin(L'量'), "liang") == 0 &&
+                         strcmp(CharToPinyin(L'筒'), "tong") == 0 &&
+                         strcmp(CharToPinyin(L'铝'), "lu") == 0 &&
+                         strcmp(CharToPinyin(L'枪'), "qiang") == 0 &&
+                         strcmp(CharToPinyin(L'水'), "shui") == 0);
+        char tb[160]{};
+        snprintf(tb, sizeof(tb), "mapped=%zu/%zu sanity=%d", mapped, kPinyinMapSize, sanityOk ? 1 : 0);
+        report((mapped >= 20000 && sanityOk) ? "PASS" : "FAIL", "Pinyin.TableCoverage", tb);
+
+        uint64_t pe0 = M.excCount;
+        // Finish localizing full catalog so Pinyin tests run against real game items
+        while (StepCatalogLocalization(g_mt, 200) > 0) {}
+        auto countHits = [&](const wchar_t* q) {
+            std::lock_guard<std::mutex> lk(g_snapMtx);
+            int hits = 0;
+            for (const auto& ci : g_catalog) {
+                if (ScoreCatalogMatch(q, ci.displayName, ci.label, ci.pyFull, ci.pyInit,
+                                      ci.pySpaced, ci.pyAltFull, ci.pyAltInit) > 0) hits++;
+            }
+            return hits;
+        };
+        int hFull = countHits(L"liangtong");
+        int hInit = countHits(L"lt");
+        int hMix  = countHits(L"100 lt");
+        int hShui = countHits(L"shui");
+        int hYao  = countHits(L"yao");
+        int hQiang = countHits(L"qiang");
+        int hId   = countHits(L"water");
+        // Verify v->u normalization matches Chinese '铝'/'滤'/'绿' (lu)
+        PinyinIndex lvIdx = BuildPinyinIndex(L"铝锭");
+        int scLv = ScoreCatalogMatch(L"lvding", L"铝锭", L"ingot_alu", lvIdx.full, lvIdx.initials, lvIdx.spaced, lvIdx.altFull, lvIdx.altInit);
+        // Verify English 'v' in ID still matches 'label'
+        int scEnV = ScoreCatalogMatch(L"vodka", L"伏特加", L"item_vodka", "futejia", "ftj", "fu te jia", "", "");
+        char pb[320]{};
+        snprintf(pb, sizeof(pb),
+                 "liangtong=%d lt=%d 100lt=%d shui=%d yao=%d qiang=%d water=%d lvding=%d enV=%d exc=+%llu",
+                 hFull, hInit, hMix, hShui, hYao, hQiang, hId, scLv, scEnV,
+                 (unsigned long long)(M.excCount - pe0));
+        bool ok = (hFull > 0 && hInit > 0 && hMix > 0 && hShui > 0 && hYao > 0 &&
+                   hQiang > 0 && hId > 0 && scLv > 0 && scEnV > 0 && M.excCount == pe0);
+        report(ok ? "PASS" : "FAIL", "Pinyin.CatalogSearch", pb);
     }
 
     // Restore original mutable baseline fields

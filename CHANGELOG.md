@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.4.4 (2026-12-23)
+- **柔光深炭 · 低饱和冰蓝灰护眼新 UI**：主面板、侧边栏、子页签栏与全部控件升级为低眩光深炭石墨层次 + 冰蓝灰强调色，大幅减轻长时间视觉疲劳。
+- **免费开源标签 & GitHub / Bug 反馈入口**：标题栏新增三语「免费开源 · 严禁倒卖」胶囊、矢量 GitHub 仓库图标与「反馈 Bug」按钮（直达 GitHub Issues 意见区），并在 `GameWndProc` 拖拽热区中精确排除链接区域。
+
+## v1.4.3 (2026-12-21)
+- **全图鉴刷物新增全拼 / 首字母 / 多词混搜与 `Ctrl+V` 粘贴**：
+  - 新增构建期离线拼音生成脚本 `tools/gen_pinyin.py`（调用 Windows `MSIME.China` `IFELanguage::GetJMorphResult`），生成纯头文件 `src/mod/pinyin_table.h`，覆盖 **20,894 / 20,902 个 CJK 统一表意文字（`U+4E00..U+9FA5`）** 及 420 个去声调音节，零运行时 COM/IME 依赖，O(1) 查表。
+  - 预计算 `CatalogItem` 的全拼、首字母、音节分隔串与常用多音字备选读音（`长/弹/重/血/卡/壳/调` 等），零帧耗支持：
+    - 全拼（如 `liangtong` → `100毫升量筒`）与音节边界匹配；
+    - 拼音首字母（如 `lt`、`hslt`）与 `v→u` 模糊键位（如 `lvding` → `铝锭`，同时保留英文编号 `v` 原义匹配）；
+    - 多词 AND 混搜与相关性排序（如 `100 lt`）、紧凑子序列容错与英文 ID 检索。
+  - 搜索框右侧新增一键 `×` 清空按钮，关键词变化自动重置滚动位置，提示文案更新为「搜索拼音 / 首字母 / 英文编号...」。
+  - `GameWndProc` 与文本输入循环新增 **`Ctrl+V` Unicode 剪贴板粘贴**，方便在无法调出输入法时直接粘贴中文到任意搜索框或改名框。
+
 ## v1.4.2 (2026-12-21)
 - **暗网升级新增「关闭 / 锁定」功能**：
   - 依据 `NetworkUpgrade.IsUnlocked()` 真实 IL（`state == 2` 已开启、`state == 1` 就绪/未开启），新增 `ACT_LOCK_ONE_NET_UPG` 与 `ACT_LOCK_ALL_NET_UPG`（通过 `GetUpgradeById` 置 `state = 1, cooldownCurrent = 0`）。
