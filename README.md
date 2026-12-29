@@ -1,4 +1,4 @@
-# ProbablyStolenMod v1.4.3
+# ProbablyStolenMod v1.4.5
 
 面向单机游戏 **《深空当铺：可能是偷的》（*Probably Stolen*）** 的实时 Unity Mono 暗色玻璃叠加层修改器。
 

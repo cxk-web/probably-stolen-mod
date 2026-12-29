@@ -1,5 +1,5 @@
 #pragma once
-// 6-Category × 17-SubTab dark-glass menu layout for ProbablyStolenMod v1.4.3.
+// 6-Category × 17-SubTab dark-glass menu layout for ProbablyStolenMod v1.4.5.
 #include "ui_widgets.h"
 #include "game_actions.h"
 #include "feature_search.h"

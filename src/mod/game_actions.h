@@ -372,6 +372,8 @@ struct MainThreadCtx {
     int lastNetCacheLang = -1;
     bool pausedByMenu = false;
     float prePauseScale = 1.f;
+    bool fastTypewriterApplied = false;
+    float savedDialogSpeed = 1.f;
     ULONGLONG lastSnapTick = 0;
     ULONGLONG lastEnforceTick = 0;
     ULONGLONG lastAutoAppraiseTick = 0;
@@ -3218,6 +3220,43 @@ inline void ExecuteAction(MainThreadCtx& ctx, const ModAction& act) {
     }
 }
 
+inline void ApplyInstantTypewriter(MainThreadCtx& ctx, bool wantFast) {
+    if (!wantFast && !ctx.fastTypewriterApplied) return;
+    auto& M = ctx.M;
+    auto* kS = M.GameClass("StoreUIManager");
+    if (!kS) return;
+    auto* sui = M.Invoke(M.FindMethod(kS, "get_Instance", 0), nullptr, nullptr, nullptr);
+    if (!sui || !M.IsUnityObjAlive(sui)) {
+        if (!wantFast) ctx.fastTypewriterApplied = false;
+        return;
+    }
+    if (wantFast) {
+        float cur = 1.f;
+        bool hasField = M.GetFieldVal<float>(sui, "dialogSpeed", cur);
+        if (!ctx.fastTypewriterApplied && hasField && cur > 0.01f && cur < 9.5f) {
+            ctx.savedDialogSpeed = cur;
+        }
+        if (!ctx.fastTypewriterApplied || (hasField && cur < 9.5f)) {
+            if (hasField) M.SetFieldVal<float>(sui, "dialogSpeed", 10.f);
+            if (auto* m0 = M.FindMethod(kS, "SetTypewriterSpeed", 0)) {
+                M.Invoke(m0, sui, nullptr, nullptr);
+            } else if (auto* m1 = M.FindMethod(kS, "SetTypewriterSpeed", 1)) {
+                float fast = 10.f; void* a[1] = { &fast }; M.Invoke(m1, sui, a, nullptr);
+            }
+            ctx.fastTypewriterApplied = true;
+        }
+    } else {
+        float restore = (ctx.savedDialogSpeed > 0.01f) ? ctx.savedDialogSpeed : 1.f;
+        M.SetFieldVal<float>(sui, "dialogSpeed", restore);
+        if (auto* m0 = M.FindMethod(kS, "SetTypewriterSpeed", 0)) {
+            M.Invoke(m0, sui, nullptr, nullptr);
+        } else if (auto* m1 = M.FindMethod(kS, "SetTypewriterSpeed", 1)) {
+            void* a[1] = { &restore }; M.Invoke(m1, sui, a, nullptr);
+        }
+        ctx.fastTypewriterApplied = false;
+    }
+}
+
 // ---- Per-Frame Continuous Enforcers ----
 inline void RunContinuousEnforcers(MainThreadCtx& ctx, sk_mono::MonoObject* ps) {
     auto& M = ctx.M;
@@ -3247,17 +3286,7 @@ inline void RunContinuousEnforcers(MainThreadCtx& ctx, sk_mono::MonoObject* ps) 
         if (att < 700) M.SetFieldVal<int32_t>(ps, "baseStoreAttractiveness", 700);
     }
 
-    if (C.instantTypewriter) {
-        if (auto* kS = M.GameClass("StoreUIManager")) {
-            if (auto* sui = M.Invoke(M.FindMethod(kS, "get_Instance", 0), nullptr, nullptr, nullptr)) {
-                if (M.IsUnityObjAlive(sui)) {
-                    if (auto* m = M.FindMethod(kS, "SetTypewriterSpeed", 1)) {
-                        float fast = 10.f; void* a[1] = { &fast }; M.Invoke(m, sui, a, nullptr);
-                    }
-                }
-            }
-        }
-    }
+    ApplyInstantTypewriter(ctx, C.instantTypewriter);
     if (C.instantClientMove) {
         if (auto* kCM = M.GameClass("StoreClientMono")) {
             if (auto* cm = M.Invoke(M.FindMethod(kCM, "get_Instance", 0), nullptr, nullptr, nullptr)) {
@@ -3787,6 +3816,7 @@ inline void TickMainThread() {
     g_mtTicks.fetch_add(1, std::memory_order_relaxed);
 
     if (g_unloadRequested.load(std::memory_order_relaxed)) {
+        ApplyInstantTypewriter(g_mt, false);
         if (g_mt.pausedByMenu) {
             SetUnityTimeScale(g_mt.M, g_mt.prePauseScale);
             g_mt.pausedByMenu = false;

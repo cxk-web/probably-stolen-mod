@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.5 (2026-12-29)
+- **适配 Steam 热更（BuildID `27617545`，`Assembly-CSharp.dll` `5,493,504 B`）**：
+  - 离线解析 ECMA-335 元数据逐项核验全部 `71/71` 个托管类、`198/198` 个字段与 C++ 位宽、`170` 个托管方法签名；
+  - 修复 **「瞬间打字机台词」**（`StoreUIManager.SetTypewriterSpeed`）调用签名与无损还原：对齐游戏真实 0 参 `SetTypewriterSpeed()`（先记录原始 `StoreUIManager.dialogSpeed` 基线再置 `10.0f` 并刷新双端 `Typewriter`，关闭开关或按 `END` 卸载时自动还原原始对话速度）。
+
 ## v1.4.4 (2026-12-23)
 - **柔光深炭 · 低饱和冰蓝灰护眼新 UI**：主面板、侧边栏、子页签栏与全部控件升级为低眩光深炭石墨层次 + 冰蓝灰强调色，大幅减轻长时间视觉疲劳。
 - **免费开源标签 & GitHub / Bug 反馈入口**：标题栏新增三语「免费开源 · 严禁倒卖」胶囊、矢量 GitHub 仓库图标与「反馈 Bug」按钮（直达 GitHub Issues 意见区），并在 `GameWndProc` 拖拽热区中精确排除链接区域。

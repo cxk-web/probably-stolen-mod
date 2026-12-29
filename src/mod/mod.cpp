@@ -1,4 +1,4 @@
-// ProbablyStolenMod v1.4.3 — Dark-Glass Unity Mono Overlay & Real-Time Trainer
+// ProbablyStolenMod v1.4.5 — Dark-Glass Unity Mono Overlay & Real-Time Trainer
 // Architecture:
 //   - UnityWndClass WndProc subclass executes ALL Mono calls on Unity's main thread
 //   - Hardware-speed zero-redraw header drag via SetWindowPos(SWP_ASYNCWINDOWPOS)
@@ -393,8 +393,8 @@ static void DrawMenu(Graphics& g, int clientW, int clientH, float mw, float mh) 
 
     GameSnapshot s = GetSnap();
     wchar_t vbuf[96];
-    if (s.inGame) swprintf(vbuf, 96, T(L"v1.4.4  |  %d 信用点  |  第%d天", L"v1.4.4  |  %d 信用點  |  第%d天", L"v1.4.4  |  %d Cr  |  D%d"), s.cash, s.dateDay);
-    else          swprintf(vbuf, 96, L"v1.4.4  |  %ls", s.monoReady ? T(L"主菜单", L"主選單", L"Menu") : T(L"初始化中", L"初始化中", L"Init"));
+    if (s.inGame) swprintf(vbuf, 96, T(L"v1.4.5  |  %d 信用点  |  第%d天", L"v1.4.5  |  %d 信用點  |  第%d天", L"v1.4.5  |  %d Cr  |  D%d"), s.cash, s.dateDay);
+    else          swprintf(vbuf, 96, L"v1.4.5  |  %ls", s.monoReady ? T(L"主菜单", L"主選單", L"Menu") : T(L"初始化中", L"初始化中", L"Init"));
     Text(g, vbuf, RectF(x + mw - 228.f, y + 6.f, 208.f, 50.f), DimC(), g_fontS, false, true);
 
     // Header dragging is now handled natively inside GameWndProc for zero-lag movement!
@@ -749,7 +749,7 @@ static DWORD WINAPI WorkerThread(LPVOID) {
     }
 
     LogInit();
-    LogMsg("ProbablyStolenMod v1.4.3 starting (PID=%lu)", (unsigned long)GetCurrentProcessId());
+    LogMsg("ProbablyStolenMod v1.4.5 starting (PID=%lu)", (unsigned long)GetCurrentProcessId());
 
     HANDLE hAliveMtx = CreateMutexW(nullptr, TRUE, L"Local\\ProbablyStolenMod_Alive");
     HANDLE hUnloadEv = CreateEventW(nullptr, TRUE, FALSE, L"Local\\ProbablyStolenMod_Unload");
